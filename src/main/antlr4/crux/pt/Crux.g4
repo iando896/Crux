@@ -17,11 +17,11 @@ parameterList
 
 //Special declaration
 variableDeclaration
- : type Identifier SemiColon
+ : type Identifier ';'
  ;
 
 arrayDeclaration
- : type Identifier '[' Integer ']' SemiColon
+ : type Identifier '[' Integer ']' ';'
  ;
 
 functionDefinition

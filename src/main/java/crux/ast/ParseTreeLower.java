@@ -49,8 +49,21 @@ public final class ParseTreeLower {
    * 
    * @return a {@link DeclarationList} object representing the top-level AST.
    */
-
+  //initializes ast
   public DeclarationList lower(CruxParser.ProgramContext program) {
+//    Position p = ;
+//
+    List<Declaration> decList = new ArrayList<>();
+    decList.add(program.accept(declarationVisitor));
+    DeclarationList d = new DeclarationList(makePosition(program), decList);
+    //Position p = makePosition(program);
+//    System.out.println(p.line);
+    System.out.println(program.start);
+    for (int i = 0; i < program.children.size(); i++)
+    {
+      System.out.println(program.children.get(i).toStringTree());
+    }
+
     return null;
   }
 
@@ -60,9 +73,9 @@ public final class ParseTreeLower {
    * @return a {@link StatementList} AST object.
    */
 
-  /*
-   * private StatementList lower(CruxParser.StatementListContext statementList) { } 
-   */
+
+   //private StatementList lower(CruxParser.StatementListContext statementList) { }
+
 
   /**
    * Similar to {@link #lower(CruxParser.StatementListContext)}, but handles symbol table as well.
@@ -83,11 +96,14 @@ public final class ParseTreeLower {
      * 
      * @return an AST {@link VariableDeclaration}
      */
+     @Override
+     public VariableDeclaration visitVariableDeclaration(CruxParser.VariableDeclarationContext ctx) {
+       Position p = makePosition(ctx);
+       //symTab.add(p, ctx.)
+       //VariableDeclaration v = new VariableDeclaration(p, );
+       return null;
+     }
 
-    /*
-     * @Override 
-     * public VariableDeclaration visitVariableDeclaration(CruxParser.VariableDeclarationContext ctx) { }
-     */
 
     /**
      * Visit a parse tree array declaration and creates an AST {@link ArrayDeclaration}
@@ -230,7 +246,7 @@ public final class ParseTreeLower {
 
     /**
      * Parse Expression1 to OpExpr Node Parsing the expression should be exactly as described in the
-     * grammer
+     * grammar
      */
 
     /*
@@ -240,7 +256,7 @@ public final class ParseTreeLower {
 
     /**
      * Parse Expression2 to OpExpr Node Parsing the expression should be exactly as described in the
-     * grammer
+     * grammar
      */
     
     /*
@@ -259,7 +275,7 @@ public final class ParseTreeLower {
      */
 
     /**
-     * Create an Call Node
+     * Create a Call Node
      */
 
     /* @Override
@@ -279,8 +295,11 @@ public final class ParseTreeLower {
      * Create an Literal Node
      */
 
-    /* @Override
-     * public Expression visitLiteral(CruxParser.LiteralContext ctx) { }
-     */
+//    @Override
+//    public Expression visitLiteral(CruxParser.LiteralContext ctx) {
+//      //Position p = makePosition(ctx);
+//      //if(ctx.)
+//    }
+
   }
 }
