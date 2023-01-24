@@ -53,18 +53,31 @@ public final class ParseTreeLower {
   public DeclarationList lower(CruxParser.ProgramContext program) {
 //    Position p = ;
 //
+//    List<Declaration> decList = new ArrayList<>();
+//    decList.add(program.accept(declarationVisitor));
+//    DeclarationList d = new DeclarationList(makePosition(program), decList);
+//    //Position p = makePosition(program);
+////    System.out.println(p.line);
+//    System.out.println(program.start.getLine());
+//    for (int i = 0; i < program.children.size(); i++)
+//    {
+//      System.out.println("Printing child:");
+//      System.out.println(program.children.get(i).toStringTree());
+//    }
+    CruxParser.DeclarationListContext decListCon= program.declarationList();
+    List<CruxParser.DeclarationContext> decConList = decListCon.declaration();
     List<Declaration> decList = new ArrayList<>();
-    decList.add(program.accept(declarationVisitor));
-    DeclarationList d = new DeclarationList(makePosition(program), decList);
-    //Position p = makePosition(program);
-//    System.out.println(p.line);
-    System.out.println(program.start);
-    for (int i = 0; i < program.children.size(); i++)
-    {
-      System.out.println(program.children.get(i).toStringTree());
+    for (CruxParser.DeclarationContext dCon: decConList) {
+      decList.add(dCon.accept(declarationVisitor));
     }
-
-    return null;
+//    for (Declaration test: dlist) {
+//      decList.add(dCon.accept(declarationVisitor));
+//    }
+    DeclarationList ans = new DeclarationList(makePosition(decListCon), decList);
+    TypeChecker typeChecker = new TypeChecker();
+    typeChecker.check(ans);
+    return ans;
+    //return null;
   }
 
   /**
@@ -74,7 +87,14 @@ public final class ParseTreeLower {
    */
 
 
-   //private StatementList lower(CruxParser.StatementListContext statementList) { }
+   private StatementList lower(CruxParser.StatementListContext statementList) {
+     List<CruxParser.StatementContext> stateConList = statementList.statement();
+     List<Statement> stateList = new ArrayList<>();
+     for (CruxParser.StatementContext st: stateConList) {
+       stateList.add(st.accept(statementVisitor));
+     }
+     return new StatementList(makePosition(statementList), stateList);
+   }
 
 
   /**
@@ -83,9 +103,11 @@ public final class ParseTreeLower {
    * @return a {@link StatementList} AST object.
    */
 
-  /*
-   * private StatementList lower(CruxParser.StatementBlockContext statementBlock) { }
-   */
+
+   private StatementList lower(CruxParser.StatementBlockContext statementBlock) {
+     return null;
+   }
+
 
   /**
    * A parse tree visitor to create AST nodes derived from {@link Declaration}
@@ -99,9 +121,15 @@ public final class ParseTreeLower {
      @Override
      public VariableDeclaration visitVariableDeclaration(CruxParser.VariableDeclarationContext ctx) {
        Position p = makePosition(ctx);
-       //symTab.add(p, ctx.)
-       //VariableDeclaration v = new VariableDeclaration(p, );
-       return null;
+       System.out.println(ctx.Identifier().getSymbol().getText());
+       CruxParser.TypeContext typeCon = ctx.type();
+       //System.out.println(typeCon.Identifier().getSymbol().getText());
+       //System.out.println("I made it pa");
+       TypeChecker typeChecker = new TypeChecker();
+       Type t = typeChecker.getType(typeCon);
+       Symbol sym = symTab.add(p, ctx.Identifier().getSymbol().getText(), t);
+       VariableDeclaration v = new VariableDeclaration(p, sym);
+       return v;
      }
 
 
@@ -111,10 +139,13 @@ public final class ParseTreeLower {
      * @return an AST {@link ArrayDeclaration}
      */
 
-    /*
-     * @Override
-     * public Declaration visitArrayDeclaration(CruxParser.ArrayDeclarationContext ctx) { }
-     */
+
+    @Override
+    public Declaration visitArrayDeclaration(CruxParser.ArrayDeclarationContext ctx) {
+
+      return null;
+    }
+
 
     /**
      * Visit a parse tree function definition and create an AST {@link FunctionDefinition}
@@ -122,10 +153,14 @@ public final class ParseTreeLower {
      * @return an AST {@link FunctionDefinition}
      */
 
-    /*
-     * @Override
-     * public Declaration visitFunctionDefinition(CruxParser.FunctionDefinitionContext ctx) { }
-     */
+
+     @Override
+     public Declaration visitFunctionDefinition(CruxParser.FunctionDefinitionContext ctx) {
+       lower(ctx.statementBlock());
+       //Declaration d = accept(declarationVisitor);
+       return d;
+     }
+
   }
 
 

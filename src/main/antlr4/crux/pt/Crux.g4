@@ -17,11 +17,11 @@ parameterList
 
 //Special declaration
 variableDeclaration
- : type Identifier ';'
+ : type Identifier SemiColon
  ;
 
 arrayDeclaration
- : type Identifier '[' Integer ']' ';'
+ : type Identifier '[' Integer ']' SemiColon
  ;
 
 functionDefinition
@@ -81,7 +81,7 @@ expressionList
 
 //Other important stuff
 assignmentStatement
- : designator '=' expression0 ';'
+ : designator '=' expression0 SemiColon
  ;
 
 assignmentStatementNoSemi
