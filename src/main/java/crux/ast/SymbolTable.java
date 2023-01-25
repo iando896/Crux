@@ -1,13 +1,10 @@
 package crux.ast;
 
-import crux.ast.Position;
 import crux.ast.types.*;
 
 
 import java.io.PrintStream;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.*;
 
 /**
  * Symbol table will map each symbol from Crux source code to its declaration or appearance in the
@@ -82,7 +79,9 @@ public final class SymbolTable {
 
   private boolean encounteredError = false;
 
-  private int scope = 0;
+  private int curScope = 0;
+
+  private Stack<Integer> scopeStack = new Stack<>();
 
   SymbolTable(PrintStream err) {
     this.err = err;
@@ -118,12 +117,12 @@ public final class SymbolTable {
   /**
    * Called to tell symbol table we entered a new scope.
    */
-  int getScope() {
-    return scope;
+  int getCurScope() {
+    return curScope;
   }
   void enter() {
     //Map<String, Symbol> m = ;
-    scope++;
+    scopeStack.push(symbolScopes.size());
     symbolScopes.add(new HashMap<String, Symbol>());
   }
 
@@ -135,8 +134,8 @@ public final class SymbolTable {
 //    int n = symbolScopes.get(symbolScopes.size() - 1).size();
 //    if (n > 0)
 //      System.out.println("Scope not ");
-    scope--;
-    //symbolScopes.remove(symbolScopes.size() - 1);
+    //curScope--;
+    scopeStack.pop();
   }
 
   /**
@@ -145,13 +144,14 @@ public final class SymbolTable {
    */
   Symbol add(Position pos, String name, Type type) {
     //check that symbol not already in scope
-    if (symbolScopes.get(scope - 1).get(name) != null) {
+    System.out.printf("Adding name: %s at scope: %d\n", name, scopeStack.peek());
+    if (symbolScopes.get(scopeStack.peek()).get(name) != null) {
       err.printf("DeclareSymbolError%s[Could not find %s.]%n", pos, name);
       encounteredError = true;
       return new Symbol(name, "DeclareSymbolError");
     }
     Symbol s = new Symbol(name, type);
-    symbolScopes.get(scope - 1).put(name, s);
+    symbolScopes.get(scopeStack.peek()).put(name, s);
     return s;
   }
 
@@ -175,15 +175,25 @@ public final class SymbolTable {
    */
   private Symbol find(String name) {
     //int i = symbolScopes.size() - 1;
-    System.out.println("Finding name");
-    System.out.println(scope);
-    System.out.println(name);
-    for (int i = scope - 1; i >= 0; i--) {
-      Symbol s = symbolScopes.get(i).get(name);
+    System.out.printf("Finding name: %s starting at scope: %d\n", name, curScope);
+//    System.out.println(curScope);
+//    System.out.println(name);
+    Deque<Integer> copy = new ArrayDeque<Integer>(scopeStack);
+    while(!copy.isEmpty()) {
+      System.out.printf("Scope: %d\n", copy.peek());
+      Symbol s = symbolScopes.get(copy.peek()).get(name);
       if (s != null) {
         return s;
       }
+      copy.pop();
     }
+//    for (Integer ind : scopeStack) {
+//      System.out.printf("Scope: %d", ind);
+//      Symbol s = symbolScopes.get(ind).get(name);
+//      if (s != null) {
+//        return s;
+//      }
+//    }
     return null;
   }
 }

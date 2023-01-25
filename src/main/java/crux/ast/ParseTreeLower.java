@@ -104,10 +104,10 @@ public final class ParseTreeLower {
 
 
    private StatementList lower(CruxParser.StatementBlockContext statementBlock) {
-     symTab.enter();
+     //symTab.enter();
      CruxParser.StatementListContext stateListCon = statementBlock.statementList();
      StatementList st = lower(stateListCon);
-     symTab.exit();
+     //symTab.exit();
      return st;
      //return stateListCon.accept(statementVisitor);
    }
@@ -168,17 +168,20 @@ public final class ParseTreeLower {
      public Declaration visitFunctionDefinition(CruxParser.FunctionDefinitionContext ctx) {
        Position p = makePosition(ctx);
        //parameter included in scope
+       Type t = typeFromCon(ctx.type());
        CruxParser.ParameterListContext pl = ctx.parameterList();
        List<CruxParser.ParameterContext> paramConList = pl.parameter();
        List<Symbol> params = new ArrayList<>();
+       Symbol functionSymbol = symTab.add(p, ctx.Identifier().getSymbol().getText(), t);
+
+       symTab.enter();
        for (CruxParser.ParameterContext pCon: paramConList) {
-         Symbol s = symTab.add(p, pCon.Identifier().getSymbol().getText(), typeFromCon(pCon.type()));
+         Symbol s = symTab.add(p, pCon.Identifier().getSymbol().getText(), typeFromCon(pCon.type())); //need to be entered in lower scope
          params.add(s);
          //params.add(new Symbol(pCon.Identifier().getSymbol().getText(), giveType(pCon.type())));
        }
-       Type t = typeFromCon(ctx.type());
-       Symbol functionSymbol = symTab.add(p, ctx.Identifier().getSymbol().getText(), t);
-       StatementList stl = lower(ctx.statementBlock());
+       StatementList stl = lower(ctx.statementBlock()); //creates new scope
+       symTab.exit();
        FunctionDefinition fd = new FunctionDefinition(p, functionSymbol, params, stl);
        return fd;
      }
@@ -295,12 +298,22 @@ public final class ParseTreeLower {
         CruxParser.Expression0Context condExpCon = ctx.expression0(); //conditional expression
         Expression condExp = condExpCon.accept(expressionVisitor);
         List<CruxParser.StatementBlockContext> stateBlockConList = ctx.statementBlock();
-        StatementList thenStatement = null;
-        StatementList elseStatement = null;
-        if (stateBlockConList.get(0) != null) {
+        StatementList thenStatement = new StatementList(pos, new ArrayList<>()); //have to initialize
+        StatementList elseStatement = new StatementList(pos, new ArrayList<>());
+//        for (CruxParser.StatementBlockContext stCon: stateBlockConList) {
+//          System.out.println(stCon.getText());
+//        }
+        if (stateBlockConList.size() > 0) {
+          System.out.println("Processing then statement");
+          symTab.enter();
           thenStatement = lower(stateBlockConList.get(0));
-        } else if (stateBlockConList.get(1) != null) {
+          symTab.exit();
+        }
+        if (stateBlockConList.size() > 1) {
+          System.out.println("Processing else statement");
+          symTab.enter();
           elseStatement = lower(stateBlockConList.get(1));
+          symTab.exit();
         }
         IfElseBranch ieb = new IfElseBranch(pos, condExp, thenStatement, elseStatement);
         return ieb;
@@ -323,7 +336,9 @@ public final class ParseTreeLower {
         Expression cond = ctx.expression0().accept(expressionVisitor);
         Statement increment = visitAssignmentStatementNoSemi(ctx.assignmentStatementNoSemi());
         CruxParser.StatementBlockContext stateBlock = ctx.statementBlock();
+        symTab.enter();
         StatementList body = lower(stateBlock);
+        symTab.exit();
         For f = new For(pos, (Assignment) init, cond, (Assignment) increment, body);
         return f;
       }
@@ -411,7 +426,7 @@ public final class ParseTreeLower {
               op = oper;
             }
           }
-          return new OpExpr(pos, op, expression2Context.accept(expressionVisitor), expression1Context.accept(expressionVisitor));
+          return new OpExpr(pos, op, expression1Context.accept(expressionVisitor), expression2Context.accept(expressionVisitor));
         } else {
           return expression2Context.accept(expressionVisitor);
         }
@@ -457,7 +472,7 @@ public final class ParseTreeLower {
         Position pos = makePosition(ctx);
         CruxParser.Expression3Context expression3Context = ctx.expression3();
         if (expression3Context != null) {
-          return new OpExpr(pos, OpExpr.Operation.LOGIC_NOT, null, expression3Context.accept(expressionVisitor));
+          return new OpExpr(pos, OpExpr.Operation.LOGIC_NOT, expression3Context.accept(expressionVisitor), null);
         }
 
         CruxParser.Expression0Context expression0Context = ctx.expression0();
@@ -511,8 +526,14 @@ public final class ParseTreeLower {
 
       @Override
       public Expression visitDesignator(CruxParser.DesignatorContext ctx) {
-
-        return null;
+        Position pos = makePosition(ctx);
+        Symbol symbol = symTab.lookup(pos, ctx.Identifier().getSymbol().getText());
+        if (ctx.expression0() != null) {
+          Expression expression = ctx.expression0().accept(expressionVisitor);
+          return new ArrayAccess(pos, symbol, expression);
+        } else {
+          return new VarAccess(pos, symbol);
+        }
       }
 
 
