@@ -6,6 +6,7 @@ import crux.ast.types.*;
 import crux.ast.SymbolTable.Symbol;
 import org.antlr.v4.runtime.ParserRuleContext;
 
+import javax.swing.plaf.nimbus.State;
 import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.List;
@@ -61,7 +62,7 @@ public final class ParseTreeLower {
 //      System.out.println("Printing child:");
 //      System.out.println(program.children.get(i).toStringTree());
 //    }
-    CruxParser.DeclarationListContext decListCon= program.declarationList();
+    CruxParser.DeclarationListContext decListCon = program.declarationList();
     List<CruxParser.DeclarationContext> decConList = decListCon.declaration();
     List<Declaration> decList = new ArrayList<>();
     for (CruxParser.DeclarationContext dCon: decConList) {
@@ -219,7 +220,7 @@ public final class ParseTreeLower {
         Position pos = makePosition(ctx);
         Symbol assignSymbol = symTab.lookup(pos, ctx.designator().Identifier().getSymbol().getText());
         CruxParser.DesignatorContext dc = ctx.designator();
-        Expression location;
+        Expression location = null;
         if (dc.expression0() != null) { //if there is an array expression
           Expression e = dc.expression0().accept(expressionVisitor);
           location = new ArrayAccess(pos, assignSymbol, e);
@@ -242,8 +243,21 @@ public final class ParseTreeLower {
 
       @Override
       public Statement visitAssignmentStatementNoSemi(CruxParser.AssignmentStatementNoSemiContext ctx) {
-        Assignment
-        return null;
+        Position pos = makePosition(ctx);
+        Symbol assignSymbol = symTab.lookup(pos, ctx.designator().Identifier().getSymbol().getText());
+
+        CruxParser.DesignatorContext dc = ctx.designator(); //Left side designator
+        Expression location;
+        if (dc.expression0() != null) { //if there is an array expression
+          Expression e = dc.expression0().accept(expressionVisitor);
+          location = new ArrayAccess(pos, assignSymbol, e);
+        } else {
+          location = new VarAccess(pos, assignSymbol);
+        }
+        CruxParser.Expression0Context exp0 = ctx.expression0(); //Expression to be assigned
+
+        Assignment a = new Assignment(pos, location, exp0.accept(expressionVisitor));
+        return a;
       }
 
 
@@ -259,7 +273,9 @@ public final class ParseTreeLower {
 
       @Override
       public Statement visitCallStatement(CruxParser.CallStatementContext ctx) {
-        return null;
+        //return ctx.callExpression().accept(expressionVisitor);
+        return expressionVisitor.visitCallExpression(ctx.callExpression());
+        //return null;
       }
 
 
@@ -271,10 +287,24 @@ public final class ParseTreeLower {
      * @return an AST {@link IfElseBranch}
      */
 
-    /*
-     * @Override
-     * public Statement visitIfStatement(CruxParser.IfStatementContext ctx) { }
-     */
+
+      @Override
+      public Statement visitIfStatement(CruxParser.IfStatementContext ctx) {
+        Position pos = makePosition(ctx);
+        CruxParser.Expression0Context condExpCon = ctx.expression0(); //conditional expression
+        Expression condExp = condExpCon.accept(expressionVisitor);
+        List<CruxParser.StatementBlockContext> stateBlockConList = ctx.statementBlock();
+        StatementList thenStatement = null;
+        StatementList elseStatement = null;
+        if (stateBlockConList.get(0) != null) {
+          thenStatement = lower(stateBlockConList.get(0));
+        } else if (stateBlockConList.get(1) != null) {
+          elseStatement = lower(stateBlockConList.get(1));
+        }
+        IfElseBranch ieb = new IfElseBranch(pos, condExp, thenStatement, elseStatement);
+        return ieb;
+      }
+
 
     /**
      * Visit a parse tree for loop and create an AST {@link For}. You'll going to use a similar
@@ -284,10 +314,19 @@ public final class ParseTreeLower {
      * @return an AST {@link Loop}
      */
 
-    /*
-     * @Override
-     * public Statement visitForStatement(CruxParser.ForStatementContext ctx) { }
-     */
+
+      @Override
+      public Statement visitForStatement(CruxParser.ForStatementContext ctx) {
+        Position pos = makePosition(ctx);
+        Statement init = visitAssignmentStatement(ctx.assignmentStatement());
+        Expression cond = ctx.expression0().accept(expressionVisitor);
+        Statement increment = visitAssignmentStatementNoSemi(ctx.assignmentStatementNoSemi());
+        CruxParser.StatementBlockContext stateBlock = ctx.statementBlock();
+        StatementList body = lower(stateBlock);
+        For f = new For(pos, (Assignment) init, cond, (Assignment) increment, body);
+        return f;
+      }
+
 
     /**
      * Visit a parse tree return statement and create an AST {@link Return}. Here we show a simple
@@ -296,19 +335,28 @@ public final class ParseTreeLower {
      * @return an AST {@link Return}
      */
 
-    /*
-     * @Override
-     * public Statement visitReturnStatement(CruxParser.ReturnStatementContext ctx) { }
-     */
+
+      @Override
+      public Statement visitReturnStatement(CruxParser.ReturnStatementContext ctx) {
+        Position pos = makePosition(ctx);
+        Return ret = new Return(pos, ctx.expression0().accept(expressionVisitor));
+        return ret;
+      }
+
 
     /**
      * Creates a Break node
      */
 
-    /*
-     * @Override
-     * public Statement visitBreakStatement(CruxParser.BreakStatementContext ctx) { }
-     */
+
+      @Override
+      public Statement visitBreakStatement(CruxParser.BreakStatementContext ctx) {
+        Position pos = makePosition(ctx);
+        Break br = new Break(pos);
+        //symTab.exit();
+        return br;
+      }
+
   }
 
   private final class ExpressionVisitor extends CruxBaseVisitor<Expression> {
@@ -317,10 +365,13 @@ public final class ParseTreeLower {
      * grammer
      */
 
-    /*
-     * @Override
-     * public Expression visitExpression0(CruxParser.Expression0Context ctx) { }
-     */
+
+      @Override
+      public Expression visitExpression0(CruxParser.Expression0Context ctx) {
+        List<CruxParser.Expression1Context>
+        return null;
+      }
+
 
     /**
      * Parse Expression1 to OpExpr Node Parsing the expression should be exactly as described in the
@@ -356,9 +407,11 @@ public final class ParseTreeLower {
      * Create a Call Node
      */
 
-    /* @Override
-     * public Call visitCallExpression(CruxParser.CallExpressionContext ctx) { }
-     */
+     @Override
+      public Call visitCallExpression(CruxParser.CallExpressionContext ctx) {
+       return null;
+     }
+
 
     /**
      * visitDesignator will check for a name or ArrayAccess FYI it should account for the case when
