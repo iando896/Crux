@@ -82,12 +82,24 @@ public final class SymbolTable {
 
   private boolean encounteredError = false;
 
+  private int scope = 0;
+
   SymbolTable(PrintStream err) {
     this.err = err;
 //    Map<String, Symbol> global = new HashMap<>();
 //    symbolScopes.add(global);
-    //Initialize global var
+    //Initialize global scope
     enter();
+    //add predefined functions
+    add(new Position(0), "readInt", new FuncType(new TypeList(), new IntType()));
+    add(new Position(0), "readChar", new FuncType(new TypeList(), new IntType()));
+    TypeList tlBool = new TypeList();
+    tlBool.append(new BoolType());
+    add(new Position(0), "printBool", new FuncType(tlBool, new VoidType()));
+    TypeList tlInt = new TypeList();
+    tlInt.append(new BoolType());
+    add(new Position(0), "printChar", new FuncType(tlInt, new VoidType()));
+    add(new Position(0), "println", new FuncType(new TypeList(), new VoidType()));
   }
 
   boolean hasEncounteredError() {
@@ -100,6 +112,7 @@ public final class SymbolTable {
 
   void enter() {
     //Map<String, Symbol> m = ;
+    scope++;
     symbolScopes.add(new HashMap<String, Symbol>());
   }
 
@@ -111,7 +124,8 @@ public final class SymbolTable {
 //    int n = symbolScopes.get(symbolScopes.size() - 1).size();
 //    if (n > 0)
 //      System.out.println("Scope not ");
-    symbolScopes.remove(symbolScopes.size() - 1);
+    scope--;
+    //symbolScopes.remove(symbolScopes.size() - 1);
   }
 
   /**
@@ -120,13 +134,13 @@ public final class SymbolTable {
    */
   Symbol add(Position pos, String name, Type type) {
     //check that symbol not already in scope
-    if (symbolScopes.get(symbolScopes.size() - 1).get(name) != null) {
+    if (symbolScopes.get(scope - 1).get(name) != null) {
       err.printf("DeclareSymbolError%s[Could not find %s.]%n", pos, name);
       encounteredError = true;
       return new Symbol(name, "DeclareSymbolError");
     }
     Symbol s = new Symbol(name, type);
-    symbolScopes.get(symbolScopes.size() - 1).put(name, s);
+    symbolScopes.get(scope - 1).put(name, s);
     return s;
   }
 
@@ -149,8 +163,8 @@ public final class SymbolTable {
    * Try to find a symbol in the table starting from the most recent scope.
    */
   private Symbol find(String name) {
-    int i = symbolScopes.size() - 1;
-    for (; i >= 0; i--) {
+    //int i = symbolScopes.size() - 1;
+    for (int i = scope - 1; i >= 0; i--) {
       Symbol s = symbolScopes.get(i).get(name);
       if (s != null) {
         return s;

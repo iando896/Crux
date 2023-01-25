@@ -104,7 +104,9 @@ public final class ParseTreeLower {
    private StatementList lower(CruxParser.StatementBlockContext statementBlock) {
      symTab.enter();
      CruxParser.StatementListContext stateListCon = statementBlock.statementList();
-     return lower(stateListCon);
+     StatementList st = lower(stateListCon);
+     symTab.exit();
+     return st;
      //return stateListCon.accept(statementVisitor);
    }
 
@@ -200,9 +202,7 @@ public final class ParseTreeLower {
 
     @Override
     public Statement visitVariableDeclaration(CruxParser.VariableDeclarationContext ctx) {
-
       return declarationVisitor.visitVariableDeclaration(ctx);
-
     }
 
     
@@ -216,13 +216,20 @@ public final class ParseTreeLower {
       @Override
       public Statement visitAssignmentStatement(CruxParser.AssignmentStatementContext ctx) {
         //do lookup and determine type
-        Position p = makePosition(ctx);
-        Symbol s = symTab.lookup(p, ctx.designator().Identifier().getSymbol().getText());
-        if (s.getType() instanceof ArrayType) {
-          ArrayAccess aa = new ArrayAccess();
+        Position pos = makePosition(ctx);
+        Symbol assignSymbol = symTab.lookup(pos, ctx.designator().Identifier().getSymbol().getText());
+        CruxParser.DesignatorContext dc = ctx.designator();
+        Expression location;
+        if (dc.expression0() != null) { //if there is an array expression
+          Expression e = dc.expression0().accept(expressionVisitor);
+          location = new ArrayAccess(pos, assignSymbol, e);
+        } else {
+          location = new VarAccess(pos, assignSymbol);
         }
-        Assignment a = new Assignment();
-        return null;
+        CruxParser.Expression0Context exp0 = ctx.expression0();
+
+        Assignment a = new Assignment(pos, location, exp0.accept(expressionVisitor));
+        return a;
       }
 
 
@@ -235,6 +242,7 @@ public final class ParseTreeLower {
 
       @Override
       public Statement visitAssignmentStatementNoSemi(CruxParser.AssignmentStatementNoSemiContext ctx) {
+        Assignment
         return null;
       }
 
@@ -377,7 +385,10 @@ public final class ParseTreeLower {
       return new IntType();
     } else if (ctx.Identifier().getSymbol().getText().equals("bool")) {
       return new BoolType();
+    } else if (ctx.Identifier().getSymbol().getText().equals("void")) {
+      return new VoidType();
     }
+    System.out.println("Type not found");
     return null;
   }
 }
