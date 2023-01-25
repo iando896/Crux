@@ -91,15 +91,24 @@ public final class SymbolTable {
     //Initialize global scope
     enter();
     //add predefined functions
+    System.out.println("Initializing symbol table");
     add(new Position(0), "readInt", new FuncType(new TypeList(), new IntType()));
     add(new Position(0), "readChar", new FuncType(new TypeList(), new IntType()));
     TypeList tlBool = new TypeList();
     tlBool.append(new BoolType());
     add(new Position(0), "printBool", new FuncType(tlBool, new VoidType()));
     TypeList tlInt = new TypeList();
-    tlInt.append(new BoolType());
-    add(new Position(0), "printChar", new FuncType(tlInt, new VoidType()));
+    tlBool.append(new IntType());
+    add(new Position(0), "printInt", new FuncType(tlInt, new VoidType()));
+    TypeList tlInt1 = new TypeList();
+    tlInt.append(new IntType());
+    add(new Position(0), "printChar", new FuncType(tlInt1, new VoidType()));
     add(new Position(0), "println", new FuncType(new TypeList(), new VoidType()));
+//    System.out.println(scope);
+//    for (String s:symbolScopes.get(0).keySet()) {
+//      System.out.println(s);
+//    }
+//    System.out.println();
   }
 
   boolean hasEncounteredError() {
@@ -109,7 +118,9 @@ public final class SymbolTable {
   /**
    * Called to tell symbol table we entered a new scope.
    */
-
+  int getScope() {
+    return scope;
+  }
   void enter() {
     //Map<String, Symbol> m = ;
     scope++;
@@ -164,6 +175,9 @@ public final class SymbolTable {
    */
   private Symbol find(String name) {
     //int i = symbolScopes.size() - 1;
+    System.out.println("Finding name");
+    System.out.println(scope);
+    System.out.println(name);
     for (int i = scope - 1; i >= 0; i--) {
       Symbol s = symbolScopes.get(i).get(name);
       if (s != null) {

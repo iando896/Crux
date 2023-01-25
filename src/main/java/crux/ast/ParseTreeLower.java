@@ -4,6 +4,7 @@ import crux.pt.CruxBaseVisitor;
 import crux.pt.CruxParser;
 import crux.ast.types.*;
 import crux.ast.SymbolTable.Symbol;
+import jdk.dynalink.Operation;
 import org.antlr.v4.runtime.ParserRuleContext;
 
 import javax.swing.plaf.nimbus.State;
@@ -123,7 +124,7 @@ public final class ParseTreeLower {
      */
      @Override
      public VariableDeclaration visitVariableDeclaration(CruxParser.VariableDeclarationContext ctx) {
-       System.out.println(ctx.Identifier().getSymbol().getText());
+       //System.out.println(ctx.Identifier().getSymbol().getText());
        CruxParser.TypeContext typeCon = ctx.type();
        //System.out.println(typeCon.Identifier().getSymbol().getText());
        //System.out.println("I made it pa");
@@ -368,8 +369,26 @@ public final class ParseTreeLower {
 
       @Override
       public Expression visitExpression0(CruxParser.Expression0Context ctx) {
-        List<CruxParser.Expression1Context>
-        return null;
+        Position pos = makePosition(ctx);
+        List<CruxParser.Expression1Context> expression1Contexts = ctx.expression1();
+        System.out.println("Visiting Expression 0");
+        if (ctx.op0() != null) {
+          System.out.println("OP0 not null");
+          OpExpr.Operation op = null;
+          for (OpExpr.Operation oper: OpExpr.Operation.values()) {
+            //System.out.println(ctx.op0.getText());
+            if (oper.toString().equals(ctx.op0().getText())) {
+              op = oper;
+            }
+            //System.out.println(oper.toString());
+          }
+          OpExpr opExpr = new OpExpr(pos, op, expression1Contexts.get(0).accept(expressionVisitor),
+                  expression1Contexts.get(1).accept(expressionVisitor));
+          return opExpr;
+        } else {
+          return expression1Contexts.get(0).accept(expressionVisitor);
+        }
+        //return null;
       }
 
 
@@ -378,30 +397,91 @@ public final class ParseTreeLower {
      * grammar
      */
 
-    /*
-     * @Override
-     * public Expression visitExpression1(CruxParser.Expression1Context ctx) { }
-     */
+
+      @Override
+      public Expression visitExpression1(CruxParser.Expression1Context ctx) {
+        Position pos = makePosition(ctx);
+        CruxParser.Expression2Context expression2Context = ctx.expression2();
+        CruxParser.Expression1Context expression1Context = ctx.expression1();
+
+        if (ctx.op1() != null) {
+          OpExpr.Operation op = null;
+          for (OpExpr.Operation oper: OpExpr.Operation.values()) {
+            if (oper.toString().equals(ctx.op1().getText())) {
+              op = oper;
+            }
+          }
+          return new OpExpr(pos, op, expression2Context.accept(expressionVisitor), expression1Context.accept(expressionVisitor));
+        } else {
+          return expression2Context.accept(expressionVisitor);
+        }
+      }
+
 
     /**
      * Parse Expression2 to OpExpr Node Parsing the expression should be exactly as described in the
      * grammar
      */
     
-    /*
-     * @Override
-     * public Expression visitExpression2(CruxParser.Expression2Context ctx) { }
-     */
+
+      @Override
+      public Expression visitExpression2(CruxParser.Expression2Context ctx) {
+        Position pos = makePosition(ctx);
+        CruxParser.Expression3Context expression3Context = ctx.expression3();
+        CruxParser.Expression2Context expression2Context = ctx.expression2();
+
+        if (ctx.op2() != null) {
+          OpExpr.Operation op = null;
+          for (OpExpr.Operation oper: OpExpr.Operation.values()) {
+            if (oper.toString().equals(ctx.op2().getText())) {
+              op = oper;
+            }
+          }
+          OpExpr opExpr = new OpExpr(pos, op, expression2Context.accept(expressionVisitor),
+                  expression3Context.accept(expressionVisitor));
+          return opExpr;
+        } else {
+          return expression3Context.accept(expressionVisitor);
+        }
+      }
+
 
     /**
      * Parse Expression3 to OpExpr Node Parsing the expression should be exactly as described in the
      * grammer
      */
 
-    /*
-     * @Override
-     * public Expression visitExpression3(CruxParser.Expression3Context ctx) { }
-     */
+
+      @Override
+      public Expression visitExpression3(CruxParser.Expression3Context ctx) {
+        Position pos = makePosition(ctx);
+        CruxParser.Expression3Context expression3Context = ctx.expression3();
+        if (expression3Context != null) {
+          return new OpExpr(pos, OpExpr.Operation.LOGIC_NOT, null, expression3Context.accept(expressionVisitor));
+        }
+
+        CruxParser.Expression0Context expression0Context = ctx.expression0();
+        if (expression0Context != null) {
+          return expression0Context.accept(expressionVisitor);
+        }
+
+        CruxParser.DesignatorContext designatorContext = ctx.designator();
+        if (designatorContext != null) {
+          return designatorContext.accept(expressionVisitor);
+        }
+
+        CruxParser.CallExpressionContext callExpressionContext = ctx.callExpression();
+        if (callExpressionContext != null) {
+          return callExpressionContext.accept(expressionVisitor);
+        }
+
+        CruxParser.LiteralContext literalContext = ctx.literal();
+        if (literalContext != null) {
+          return literalContext.accept(expressionVisitor);
+        }
+        return null;
+      }
+
 
     /**
      * Create a Call Node
@@ -409,7 +489,18 @@ public final class ParseTreeLower {
 
      @Override
       public Call visitCallExpression(CruxParser.CallExpressionContext ctx) {
-       return null;
+       Position pos = makePosition(ctx);
+       System.out.println("Visiting call expression");
+       System.out.println(ctx.Identifier().getSymbol().getText());
+       Symbol symbol = symTab.lookup(pos, ctx.Identifier().getSymbol().getText());
+       CruxParser.ExpressionListContext expressionListContext = ctx.expressionList();
+       List<CruxParser.Expression0Context> expression0ContextList = expressionListContext.expression0();
+       List<Expression> args = new ArrayList<>();
+       for (CruxParser.Expression0Context context: expression0ContextList) {
+         args.add(context.accept(expressionVisitor));
+       }
+       Call call = new Call(pos, symbol, args);
+       return call;
      }
 
 
@@ -418,19 +509,29 @@ public final class ParseTreeLower {
      * the designator was dereferenced
      */
 
-    /* @Override
-     * public Expression visitDesignator(CruxParser.DesignatorContext ctx) { }
-     */
+      @Override
+      public Expression visitDesignator(CruxParser.DesignatorContext ctx) {
+
+        return null;
+      }
+
 
     /**
      * Create an Literal Node
      */
 
-//    @Override
-//    public Expression visitLiteral(CruxParser.LiteralContext ctx) {
-//      //Position p = makePosition(ctx);
-//      //if(ctx.)
-//    }
+    @Override
+    public Expression visitLiteral(CruxParser.LiteralContext ctx) {
+      Position pos = makePosition(ctx);
+      if(ctx.Integer() != null) {
+        return new LiteralInt(pos, Long.parseLong(ctx.Integer().getSymbol().getText()));
+      } else if (ctx.True() != null) {
+        return new LiteralBool(pos, true);
+      } else if (ctx.False() != null) {
+        return new LiteralBool(pos, false);
+      }
+      return null;
+    }
 
   }
   private Type typeFromCon(CruxParser.TypeContext ctx) {
