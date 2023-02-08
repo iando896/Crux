@@ -61,6 +61,7 @@ public final class TypeChecker {
     @Override
     public Void visit(VarAccess vaccess) {
       //visit(vaccess.);
+      setNodeType(vaccess, vaccess);
       return null;
     }
 
@@ -95,11 +96,14 @@ public final class TypeChecker {
     }
 
     //Set to func type
+    //Visit all params and visit return value
+    //Validate if non void function returns same type and that returns in all cases
     @Override
     public Void visit(FunctionDefinition functionDefinition) {
       //System.out.println("MADE IT");
       Symbol FunctionSymbol = functionDefinition.getSymbol();
       List<Symbol> ParamSymbol = functionDefinition.getParameters();
+      List<Node> dl = declarationList.getChildren();
       //FuncType myType = new FuncType();
       //if (FunctionSymbol.getType() != )
       return null;
