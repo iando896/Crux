@@ -6,6 +6,7 @@ import crux.ast.traversal.NullNodeVisitor;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -20,6 +21,7 @@ public final class TypeChecker {
   }
 
   public void check(DeclarationList ast) {
+    System.out.println("Starting type check");
     var inferenceVisitor = new TypeInferenceVisitor();
     inferenceVisitor.visit(ast);
   }
@@ -58,6 +60,7 @@ public final class TypeChecker {
   private final class TypeInferenceVisitor extends NullNodeVisitor<Void> {
     @Override
     public Void visit(VarAccess vaccess) {
+      //visit(vaccess.);
       return null;
     }
 
@@ -83,11 +86,22 @@ public final class TypeChecker {
 
     @Override
     public Void visit(DeclarationList declarationList) {
+      List<Node> dl = declarationList.getChildren();
+      for (Node d : dl) {
+        //System.out.println(d.toString());
+        d.accept(new TypeInferenceVisitor());
+      }
       return null;
     }
 
+    //Set to func type
     @Override
     public Void visit(FunctionDefinition functionDefinition) {
+      //System.out.println("MADE IT");
+      Symbol FunctionSymbol = functionDefinition.getSymbol();
+      List<Symbol> ParamSymbol = functionDefinition.getParameters();
+      //FuncType myType = new FuncType();
+      //if (FunctionSymbol.getType() != )
       return null;
     }
 
@@ -103,11 +117,13 @@ public final class TypeChecker {
 
     @Override
     public Void visit(LiteralBool literalBool) {
+      setNodeType(literalBool, new BoolType());
       return null;
     }
 
     @Override
     public Void visit(LiteralInt literalInt) {
+      setNodeType(literalInt, new IntType());
       return null;
     }
 
@@ -133,6 +149,7 @@ public final class TypeChecker {
 
     @Override
     public Void visit(VariableDeclaration variableDeclaration) {
+
       return null;
     }
   }

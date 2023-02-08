@@ -90,7 +90,7 @@ public final class SymbolTable {
     //Initialize global scope
     enter();
     //add predefined functions
-    System.out.println("Initializing symbol table");
+//    System.out.println("Initializing symbol table");
     add(new Position(0), "readInt", new FuncType(new TypeList(), new IntType()));
     add(new Position(0), "readChar", new FuncType(new TypeList(), new IntType()));
     TypeList tlBool = new TypeList();
@@ -144,7 +144,7 @@ public final class SymbolTable {
    */
   Symbol add(Position pos, String name, Type type) {
     //check that symbol not already in scope
-    System.out.printf("Adding name: %s at scope: %d\n", name, scopeStack.peek());
+    //System.out.printf("Adding name: %s at scope: %d\n", name, scopeStack.peek());
     if (symbolScopes.get(scopeStack.peek()).get(name) != null) {
       err.printf("DeclareSymbolError%s[Could not find %s.]%n", pos, name);
       encounteredError = true;
@@ -175,25 +175,19 @@ public final class SymbolTable {
    */
   private Symbol find(String name) {
     //int i = symbolScopes.size() - 1;
-    System.out.printf("Finding name: %s starting at scope: %d\n", name, curScope);
+//    System.out.printf("Finding name: %s starting at scope: %d\n", name, curScope);
 //    System.out.println(curScope);
 //    System.out.println(name);
     Deque<Integer> copy = new ArrayDeque<Integer>(scopeStack);
     while(!copy.isEmpty()) {
-      System.out.printf("Scope: %d\n", copy.peek());
+//      System.out.printf("Scope: %d\n", copy.peek());
       Symbol s = symbolScopes.get(copy.peek()).get(name);
       if (s != null) {
         return s;
       }
       copy.pop();
     }
-//    for (Integer ind : scopeStack) {
-//      System.out.printf("Scope: %d", ind);
-//      Symbol s = symbolScopes.get(ind).get(name);
-//      if (s != null) {
-//        return s;
-//      }
-//    }
+
     return null;
   }
 }

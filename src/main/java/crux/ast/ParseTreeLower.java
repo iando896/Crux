@@ -50,32 +50,12 @@ public final class ParseTreeLower {
    */
   //initializes ast
   public DeclarationList lower(CruxParser.ProgramContext program) {
-//    Position p = ;
-//
-//    List<Declaration> decList = new ArrayList<>();
-//    decList.add(program.accept(declarationVisitor));
-//    DeclarationList d = new DeclarationList(makePosition(program), decList);
-//    //Position p = makePosition(program);
-////    System.out.println(p.line);
-//    System.out.println(program.start.getLine());
-//    for (int i = 0; i < program.children.size(); i++)
-//    {
-//      System.out.println("Printing child:");
-//      System.out.println(program.children.get(i).toStringTree());
-//    }
     CruxParser.DeclarationListContext decListCon = program.declarationList();
     List<CruxParser.DeclarationContext> decConList = decListCon.declaration();
     List<Declaration> decList = new ArrayList<>();
     for (CruxParser.DeclarationContext dCon: decConList) {
       decList.add(dCon.accept(declarationVisitor));
     }
-//    for (Declaration test: dlist) {
-//      decList.add(dCon.accept(declarationVisitor));
-//    }
-//    DeclarationList ans = new DeclarationList(makePosition(decListCon), decList);
-//    TypeChecker typeChecker = new TypeChecker();
-//    typeChecker.check(ans);
-//    return ans;
     return new DeclarationList(makePosition(decListCon), decList);
   }
 
@@ -146,23 +126,21 @@ public final class ParseTreeLower {
     @Override
     public Declaration visitArrayDeclaration(CruxParser.ArrayDeclarationContext ctx) {
       //ArrayDeclaration
-      System.out.println("Array declaration");
+      //System.out.println("Array declaration");
       CruxParser.TypeContext typeCon = ctx.type();
       Type t1 = typeFromCon(typeCon);
       Long l = Long.parseLong(ctx.Integer().getSymbol().getText());
       Type t = new ArrayType(l, t1);
-      Symbol s = symTab.add(makePosition(ctx), ctx.Identifier().getSymbol().getText(), t);
+      Symbol s = symTab.add(makePosition(ctx), ctx.Identifier().getSymbol().getText(), null);
       ArrayDeclaration a = new ArrayDeclaration(makePosition(ctx), s);
       return a;
     }
-
 
     /**
      * Visit a parse tree function definition and create an AST {@link FunctionDefinition}
      * 
      * @return an AST {@link FunctionDefinition}
      */
-
 
      @Override
      public Declaration visitFunctionDefinition(CruxParser.FunctionDefinitionContext ctx) {
@@ -304,13 +282,13 @@ public final class ParseTreeLower {
 //          System.out.println(stCon.getText());
 //        }
         if (stateBlockConList.size() > 0) {
-          System.out.println("Processing then statement");
+//          System.out.println("Processing then statement");
           symTab.enter();
           thenStatement = lower(stateBlockConList.get(0));
           symTab.exit();
         }
         if (stateBlockConList.size() > 1) {
-          System.out.println("Processing else statement");
+//          System.out.println("Processing else statement");
           symTab.enter();
           elseStatement = lower(stateBlockConList.get(1));
           symTab.exit();
@@ -386,9 +364,9 @@ public final class ParseTreeLower {
       public Expression visitExpression0(CruxParser.Expression0Context ctx) {
         Position pos = makePosition(ctx);
         List<CruxParser.Expression1Context> expression1Contexts = ctx.expression1();
-        System.out.println("Visiting Expression 0");
+//        System.out.println("Visiting Expression 0");
         if (ctx.op0() != null) {
-          System.out.println("OP0 not null");
+//          System.out.println("OP0 not null");
           OpExpr.Operation op = null;
           for (OpExpr.Operation oper: OpExpr.Operation.values()) {
             //System.out.println(ctx.op0.getText());
@@ -505,8 +483,8 @@ public final class ParseTreeLower {
      @Override
       public Call visitCallExpression(CruxParser.CallExpressionContext ctx) {
        Position pos = makePosition(ctx);
-       System.out.println("Visiting call expression");
-       System.out.println(ctx.Identifier().getSymbol().getText());
+//       System.out.println("Visiting call expression");
+//       System.out.println(ctx.Identifier().getSymbol().getText());
        Symbol symbol = symTab.lookup(pos, ctx.Identifier().getSymbol().getText());
        CruxParser.ExpressionListContext expressionListContext = ctx.expressionList();
        List<CruxParser.Expression0Context> expression0ContextList = expressionListContext.expression0();
@@ -563,7 +541,7 @@ public final class ParseTreeLower {
     } else if (ctx.Identifier().getSymbol().getText().equals("void")) {
       return new VoidType();
     }
-    System.out.println("Type not found");
+    //System.out.println("Type not found");
     return null;
   }
 }
