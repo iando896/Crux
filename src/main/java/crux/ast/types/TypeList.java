@@ -57,6 +57,7 @@ public final class TypeList extends Type implements Iterable<Type>, java.io.Seri
     return list.iterator();
   }
 
+  public int size() { return list.size(); }
   @Override
   public String toString() {
     StringBuilder sb = new StringBuilder();

@@ -146,11 +146,17 @@ public final class ParseTreeLower {
      public Declaration visitFunctionDefinition(CruxParser.FunctionDefinitionContext ctx) {
        Position p = makePosition(ctx);
        //parameter included in scope
-       Type t = typeFromCon(ctx.type());
+
+       TypeList paramType = new TypeList();
        CruxParser.ParameterListContext pl = ctx.parameterList();
        List<CruxParser.ParameterContext> paramConList = pl.parameter();
        List<Symbol> params = new ArrayList<>();
-       Symbol functionSymbol = symTab.add(p, ctx.Identifier().getSymbol().getText(), t);
+       for (CruxParser.ParameterContext pCon: paramConList) {
+         paramType.append(typeFromCon(pCon.type()));
+       }
+       Type retType = typeFromCon(ctx.type()); //Type of function return
+       FuncType funcType = new FuncType(paramType, retType);
+       Symbol functionSymbol = symTab.add(p, ctx.Identifier().getSymbol().getText(), funcType);
 
        symTab.enter();
        for (CruxParser.ParameterContext pCon: paramConList) {
@@ -158,8 +164,10 @@ public final class ParseTreeLower {
          params.add(s);
          //params.add(new Symbol(pCon.Identifier().getSymbol().getText(), giveType(pCon.type())));
        }
+
        StatementList stl = lower(ctx.statementBlock()); //creates new scope
        symTab.exit();
+
        FunctionDefinition fd = new FunctionDefinition(p, functionSymbol, params, stl);
        return fd;
      }
