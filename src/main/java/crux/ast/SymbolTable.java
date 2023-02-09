@@ -79,9 +79,7 @@ public final class SymbolTable {
 
   private boolean encounteredError = false;
 
-  private int curScope = 0;
-
-  private Stack<Integer> scopeStack = new Stack<>();
+  private Deque<Integer> scopeStack = new ArrayDeque<>();
 
   SymbolTable(PrintStream err) {
     this.err = err;
@@ -97,10 +95,10 @@ public final class SymbolTable {
     tlBool.append(new BoolType());
     add(new Position(0), "printBool", new FuncType(tlBool, new VoidType()));
     TypeList tlInt = new TypeList();
-    tlBool.append(new IntType());
+    tlInt.append(new IntType());
     add(new Position(0), "printInt", new FuncType(tlInt, new VoidType()));
     TypeList tlInt1 = new TypeList();
-    tlInt.append(new IntType());
+    tlInt1.append(new IntType());
     add(new Position(0), "printChar", new FuncType(tlInt1, new VoidType()));
     add(new Position(0), "println", new FuncType(new TypeList(), new VoidType()));
 //    System.out.println(scope);
@@ -117,9 +115,6 @@ public final class SymbolTable {
   /**
    * Called to tell symbol table we entered a new scope.
    */
-  int getCurScope() {
-    return curScope;
-  }
   void enter() {
     //Map<String, Symbol> m = ;
     scopeStack.push(symbolScopes.size());
@@ -177,15 +172,14 @@ public final class SymbolTable {
     //int i = symbolScopes.size() - 1;
 //    System.out.printf("Finding name: %s starting at scope: %d\n", name, curScope);
 //    System.out.println(curScope);
-//    System.out.println(name);
-    Deque<Integer> copy = new ArrayDeque<Integer>(scopeStack);
-    while(!copy.isEmpty()) {
-//      System.out.printf("Scope: %d\n", copy.peek());
-      Symbol s = symbolScopes.get(copy.peek()).get(name);
+//    System.out.println(name)
+
+    for (int scope : scopeStack) {
+      //System.out.printf("Scope: %d\n", scope);
+      Symbol s = symbolScopes.get(scope).get(name);
       if (s != null) {
         return s;
       }
-      copy.pop();
     }
 
     return null;

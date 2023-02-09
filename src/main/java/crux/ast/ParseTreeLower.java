@@ -110,6 +110,7 @@ public final class ParseTreeLower {
        //System.out.println("I made it pa");
        //TypeChecker typeChecker = new TypeChecker();
        Type t = typeFromCon(typeCon);
+       //System.out.println("Variable " +ctx.Identifier().getSymbol().getText() + " declared with type: " + t.toString());
        Symbol sym = symTab.add(makePosition(ctx), ctx.Identifier().getSymbol().getText(), t);
        return new VariableDeclaration(makePosition(ctx), sym);
        //return v;
@@ -131,7 +132,7 @@ public final class ParseTreeLower {
       Type t1 = typeFromCon(typeCon);
       Long l = Long.parseLong(ctx.Integer().getSymbol().getText());
       Type t = new ArrayType(l, t1);
-      Symbol s = symTab.add(makePosition(ctx), ctx.Identifier().getSymbol().getText(), null);
+      Symbol s = symTab.add(makePosition(ctx), ctx.Identifier().getSymbol().getText(), t);
       ArrayDeclaration a = new ArrayDeclaration(makePosition(ctx), s);
       return a;
     }
@@ -215,6 +216,7 @@ public final class ParseTreeLower {
           Expression e = dc.expression0().accept(expressionVisitor);
           location = new ArrayAccess(pos, assignSymbol, e);
         } else {
+          //System.out.println("Found symbol of type: " + assignSymbol.getType().toString());
           location = new VarAccess(pos, assignSymbol);
         }
         CruxParser.Expression0Context exp0 = ctx.expression0();
@@ -383,11 +385,11 @@ public final class ParseTreeLower {
             }
             //System.out.println(oper.toString());
           }
-          OpExpr opExpr = new OpExpr(pos, op, expression1Contexts.get(0).accept(expressionVisitor),
-                  expression1Contexts.get(1).accept(expressionVisitor));
+          OpExpr opExpr = new OpExpr(pos, op, expression1Contexts.get(0).accept(this),
+                  expression1Contexts.get(1).accept(this));
           return opExpr;
         } else {
-          return expression1Contexts.get(0).accept(expressionVisitor);
+          return expression1Contexts.get(0).accept(this);
         }
         //return null;
       }
@@ -412,9 +414,9 @@ public final class ParseTreeLower {
               op = oper;
             }
           }
-          return new OpExpr(pos, op, expression1Context.accept(expressionVisitor), expression2Context.accept(expressionVisitor));
+          return new OpExpr(pos, op, expression1Context.accept(this), expression2Context.accept(this));
         } else {
-          return expression2Context.accept(expressionVisitor);
+          return expression2Context.accept(this);
         }
       }
 
@@ -438,11 +440,11 @@ public final class ParseTreeLower {
               op = oper;
             }
           }
-          OpExpr opExpr = new OpExpr(pos, op, expression2Context.accept(expressionVisitor),
-                  expression3Context.accept(expressionVisitor));
+          OpExpr opExpr = new OpExpr(pos, op, expression2Context.accept(this),
+                  expression3Context.accept(this));
           return opExpr;
         } else {
-          return expression3Context.accept(expressionVisitor);
+          return expression3Context.accept(this);
         }
       }
 
@@ -458,27 +460,27 @@ public final class ParseTreeLower {
         Position pos = makePosition(ctx);
         CruxParser.Expression3Context expression3Context = ctx.expression3();
         if (expression3Context != null) {
-          return new OpExpr(pos, OpExpr.Operation.LOGIC_NOT, expression3Context.accept(expressionVisitor), null);
+          return new OpExpr(pos, OpExpr.Operation.LOGIC_NOT, expression3Context.accept(this), null);
         }
 
         CruxParser.Expression0Context expression0Context = ctx.expression0();
         if (expression0Context != null) {
-          return expression0Context.accept(expressionVisitor);
+          return expression0Context.accept(this);
         }
 
         CruxParser.DesignatorContext designatorContext = ctx.designator();
         if (designatorContext != null) {
-          return designatorContext.accept(expressionVisitor);
+          return designatorContext.accept(this);
         }
 
         CruxParser.CallExpressionContext callExpressionContext = ctx.callExpression();
         if (callExpressionContext != null) {
-          return callExpressionContext.accept(expressionVisitor);
+          return callExpressionContext.accept(this);
         }
 
         CruxParser.LiteralContext literalContext = ctx.literal();
         if (literalContext != null) {
-          return literalContext.accept(expressionVisitor);
+          return literalContext.accept(this);
         }
         return null;
       }
@@ -498,7 +500,7 @@ public final class ParseTreeLower {
        List<CruxParser.Expression0Context> expression0ContextList = expressionListContext.expression0();
        List<Expression> args = new ArrayList<>();
        for (CruxParser.Expression0Context context: expression0ContextList) {
-         args.add(context.accept(expressionVisitor));
+         args.add(context.accept(this));
        }
        Call call = new Call(pos, symbol, args);
        return call;
@@ -515,7 +517,7 @@ public final class ParseTreeLower {
         Position pos = makePosition(ctx);
         Symbol symbol = symTab.lookup(pos, ctx.Identifier().getSymbol().getText());
         if (ctx.expression0() != null) {
-          Expression expression = ctx.expression0().accept(expressionVisitor);
+          Expression expression = ctx.expression0().accept(this);
           return new ArrayAccess(pos, symbol, expression);
         } else {
           return new VarAccess(pos, symbol);
