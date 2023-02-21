@@ -14,7 +14,9 @@ import java.util.Map;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
+//For returning more than one thing
 class InstPair {
+
 }
 
 
@@ -39,6 +41,14 @@ public final class ASTLower implements NodeVisitor<InstPair> {
 
   @Override
   public InstPair visit(DeclarationList declarationList) {
+    mCurrentProgram = new Program();
+    //get children
+    //lower or add to program
+    List<Node> children = declarationList.getChildren();
+
+    for (Node n : children) {
+      n.accept(this);
+    }
     return null;
   }
 
@@ -48,11 +58,22 @@ public final class ASTLower implements NodeVisitor<InstPair> {
    */
   @Override
   public InstPair visit(FunctionDefinition functionDefinition) {
+    //add function instance to program
+    Function f = new Function(functionDefinition.getSymbol().getName(), (FuncType) functionDefinition.getSymbol().getType());
+    mCurrentFunction = f;
+    List<Symbol> paramList = functionDefinition.getParameters();
+
+    mCurrentProgram.addFunction(f);
     return null;
   }
 
   @Override
   public InstPair visit(StatementList statementList) {
+    //visit each statement and do something
+    List<Node> statements = statementList.getChildren();
+    for (Node state: statements) {
+      state.accept(this);
+    }
     return null;
   }
 
@@ -61,6 +82,7 @@ public final class ASTLower implements NodeVisitor<InstPair> {
    */
   @Override
   public InstPair visit(VariableDeclaration variableDeclaration) {
+
     return null;
   }
 
@@ -87,6 +109,7 @@ public final class ASTLower implements NodeVisitor<InstPair> {
    */
   @Override
   public InstPair visit(Assignment assignment) {
+
     return null;
   }
 
@@ -95,6 +118,7 @@ public final class ASTLower implements NodeVisitor<InstPair> {
    */
   @Override
   public InstPair visit(Call call) {
+    //set instruction to the function defined
     return null;
   }
 
@@ -124,6 +148,9 @@ public final class ASTLower implements NodeVisitor<InstPair> {
    */
   @Override
   public InstPair visit(LiteralBool literalBool) {
+    LocalVar tempVar = mCurrentFunction.getTempVar(new BoolType());
+
+
     return null;
   }
 
