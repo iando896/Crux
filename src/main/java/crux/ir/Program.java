@@ -11,7 +11,7 @@ import java.util.Iterator;
 public final class Program implements Formattable, java.io.Serializable {
   static final long serialVersionUID = 12022L;
   private List<Function> mFunctions;
-  private List<GlobalDecl> mGlobalVars;
+  private List<GlobalDecl> mGlobalVars; //List of globals that store symbol and allocation amount
 
   private static final int PROGRAM_FORMAT_INDENT = 2;
 

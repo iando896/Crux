@@ -16,7 +16,43 @@ import java.util.stream.Collectors;
 
 //For returning more than one thing
 class InstPair {
+  private Instruction first;
+  private LocalVar var;
+  private Instruction second;
 
+  public InstPair() {
+    first = null;
+    second = null;
+    var = null;
+  }
+
+  public InstPair(Instruction firstInst, LocalVar var1, Instruction secondInst) {
+    first = firstInst;
+    var = var1;
+    second = secondInst;
+  }
+  public void setFirst(Instruction first) {
+    this.first = first;
+  }
+
+  public Instruction getFirst() {
+    return first;
+  }
+
+  public void setSecond(Instruction second) {
+    this.second = second;
+  }
+
+  public Instruction getSecond() {
+    return second;
+  }
+
+  public Instruction getLastInstruction() {
+    Instruction curr = first;
+    for (; curr.getNext(0) != null; curr = curr.getNext(0)) {
+    }
+    return curr;
+  }
 }
 
 
@@ -27,7 +63,7 @@ public final class ASTLower implements NodeVisitor<InstPair> {
   private Program mCurrentProgram = null;
   private Function mCurrentFunction = null;
 
-  private Map<Symbol, LocalVar> mCurrentLocalVarMap = null;
+  private Map<Symbol, LocalVar> mCurrentLocalVarMap = null; //Stack
 
   /**
    * A constructor to initialize member variables
@@ -42,12 +78,26 @@ public final class ASTLower implements NodeVisitor<InstPair> {
   @Override
   public InstPair visit(DeclarationList declarationList) {
     mCurrentProgram = new Program();
+    //mCurrentGlobalVarMap = new HashMap<>();
     //get children
     //lower or add to program
     List<Node> children = declarationList.getChildren();
 
+    //should we add declarations here?
     for (Node n : children) {
+      if (n instanceof VariableDeclaration) {
+        //Screw AddressVar I dont get it
+        Symbol s = ((VariableDeclaration) n).getSymbol();
+        GlobalDecl globalDecl = new GlobalDecl(s, IntegerConstant.get(mCurrentProgram, 1));
+        mCurrentProgram.addGlobalVar(globalDecl);
+        //mCurrentGlobalVarMap.put(s, mCurrentFunction.getTempAddressVar(s.getType()));
+        continue;
+      }
+
       n.accept(this);
+//      if(ret != null) {
+//        GlobalDecl globalDecl = new GlobalDecl(, null);
+//      }
     }
     return null;
   }
@@ -58,23 +108,49 @@ public final class ASTLower implements NodeVisitor<InstPair> {
    */
   @Override
   public InstPair visit(FunctionDefinition functionDefinition) {
-    //add function instance to program
+    //Create function instance
+    mCurrentLocalVarMap = new HashMap<>();
     Function f = new Function(functionDefinition.getSymbol().getName(), (FuncType) functionDefinition.getSymbol().getType());
     mCurrentFunction = f;
+
+
     List<Symbol> paramList = functionDefinition.getParameters();
 
+    List<LocalVar> args = new ArrayList<>();
+    for(Symbol s: paramList) {
+      LocalVar temp = mCurrentFunction.getTempVar(s.getType());
+      mCurrentLocalVarMap.put(s, temp); //to use for instructions
+      args.add(temp);
+    }
+    mCurrentFunction.setArguments(args);
+
+    StatementList statementList = functionDefinition.getStatements();
+    InstPair ret = statementList.accept(this); //what should this return?
+
     mCurrentProgram.addFunction(f);
+
+    //Init start instruction
+    mCurrentFunction.setStart((ret != null) ? ret.getFirst() : new NopInst());
     return null;
   }
 
   @Override
   public InstPair visit(StatementList statementList) {
-    //visit each statement and do something
+    //visit each statement
+    //Link instructions?
     List<Node> statements = statementList.getChildren();
+    boolean first = true;
+    InstPair start = null;
     for (Node state: statements) {
-      state.accept(this);
+      InstPair ret = state.accept(this);
+      if (first)
+        start = ret;
+      else
+        start.getLastInstruction().setNext(0, ret.getFirst());
+
+      first = false;
     }
-    return null;
+    return start;
   }
 
   /**
@@ -82,15 +158,29 @@ public final class ASTLower implements NodeVisitor<InstPair> {
    */
   @Override
   public InstPair visit(VariableDeclaration variableDeclaration) {
-
+    //If visited in a declaration list: Global
+    //else: local
+    //Generate both and set depending on who called?
+    LocalVar ret = mCurrentFunction.getTempVar(variableDeclaration.getSymbol().getType());
+    mCurrentLocalVarMap.put(variableDeclaration.getSymbol(), ret);
     return null;
   }
 
   /**
-   * Create a declaration for array and connected it to the CFG
+   * Create a declaration for array and connected it to the CFG??
    */
   @Override
   public InstPair visit(ArrayDeclaration arrayDeclaration) {
+    //What do I do with this addressVar???
+    //Can only be global
+//    ArrayType at = (ArrayType) arrayDeclaration.getSymbol().getType();
+//    AddressVar ret = mCurrentFunction.getTempAddressVar(at.getBase());
+
+    Symbol tempSym = arrayDeclaration.getSymbol();
+    ArrayType tempType = (ArrayType)tempSym.getType();
+    GlobalDecl globalDecl = new GlobalDecl(tempSym, IntegerConstant.get(mCurrentProgram, tempType.getExtent()));
+    mCurrentProgram.addGlobalVar(globalDecl);
+
     return null;
   }
 
@@ -99,7 +189,9 @@ public final class ASTLower implements NodeVisitor<InstPair> {
    * LocalVar.
    */
   @Override
-  public InstPair visit(VarAccess name) {
+  public InstPair visit(VarAccess name) { //Only reach if on rhs
+    //Find in map
+    //Load global to temp var, so you can operate on something else
     return null;
   }
 
@@ -109,7 +201,23 @@ public final class ASTLower implements NodeVisitor<InstPair> {
    */
   @Override
   public InstPair visit(Assignment assignment) {
+    //Location is either VarAccess or ArrayAccess
+    Expression location = assignment.getLocation();
 
+    InstPair ret = assignment.getValue().accept(this);
+    //Value will be stored in tempvar
+    //Find local var
+
+    if (location instanceof VarAccess) {
+      //CopyInst copyInst = new CopyInst(, );
+      VarAccess va = (VarAccess) location;
+      if (mCurrentLocalVarMap.containsKey(va.getSymbol())) { //Local var
+        ret.getFirst().setNext(0, new CopyInst(mCurrentLocalVarMap.get(va.getSymbol()), ));
+      }
+    } else {
+
+    }
+    //Look in maps
     return null;
   }
 
@@ -118,6 +226,8 @@ public final class ASTLower implements NodeVisitor<InstPair> {
    */
   @Override
   public InstPair visit(Call call) {
+    //Look for function in program set arguments
+    //Swap temp vars?
     //set instruction to the function defined
     return null;
   }
@@ -128,10 +238,12 @@ public final class ASTLower implements NodeVisitor<InstPair> {
    */
   @Override
   public InstPair visit(OpExpr operation) {
+    //
     return null;
   }
 
   private InstPair visit(Expression expression) {
+    //Lower expression?
     return null;
   }
 
@@ -140,7 +252,12 @@ public final class ASTLower implements NodeVisitor<InstPair> {
    */
   @Override
   public InstPair visit(ArrayAccess access) {
-    return null;
+    //Get address somehow
+    AddressVar arrayAddress = mCurrentFunction.getTempAddressVar(access.getBase().getType());
+    //Load instruction
+    LocalVar temp =
+    LoadInst loadInst = new LoadInst(mCurrentFunction.getTempVar(access.getBase().getType()), arrayAddress);
+    return new InstPair(loadInst, null);
   }
 
   /**
@@ -148,10 +265,13 @@ public final class ASTLower implements NodeVisitor<InstPair> {
    */
   @Override
   public InstPair visit(LiteralBool literalBool) {
+    //Generate tempvar that doesn't need to be mapped but does need to be used
     LocalVar tempVar = mCurrentFunction.getTempVar(new BoolType());
 
-
-    return null;
+    BooleanConstant booleanConstant = BooleanConstant.get(mCurrentProgram, literalBool.getValue());
+    CopyInst cpyLiteral = new CopyInst(tempVar, booleanConstant);
+    //WHAT DO WITH INST?
+    return new InstPair(cpyLiteral, tempVar, null);
   }
 
   /**
@@ -159,7 +279,13 @@ public final class ASTLower implements NodeVisitor<InstPair> {
    */
   @Override
   public InstPair visit(LiteralInt literalInt) {
-    return null;
+    //Generate tempvar
+    LocalVar tempVar = mCurrentFunction.getTempVar(new IntType());
+
+    IntegerConstant intConstant = IntegerConstant.get(mCurrentProgram, literalInt.getValue());
+    CopyInst cpyLiteral = new CopyInst(tempVar, intConstant);
+    //WHAT DO WITH INST?
+    return new InstPair(cpyLiteral, tempVar, null);
   }
 
   /**
