@@ -279,8 +279,52 @@ public final class ASTLower implements NodeVisitor<InstPair> {
   @Override
   public InstPair visit(OpExpr operation) {
     //Lower both sides and combine instructions
+    Expression left = operation.getLeft();
+    Expression right = operation.getRight();
 
-    return null;
+    InstPair leftInst = left.accept(this);
+    InstPair rightInst = right.accept(this);
+
+    leftInst.getLastInstruction().setNext(0, rightInst.getFirst());
+
+
+    Instruction appendedInst = null;
+    switch (operation.getOp()) {
+      case EQ:
+        //should always be bool
+        LocalVar tempResult = mCurrentFunction.getTempVar(new BoolType());
+        appendedInst = new CompareInst(tempResult, CompareInst.Predicate.EQ, leftInst.getVar(), rightInst.getVar());
+        break;
+      case GE:
+        LocalVar tempResult = mCurrentFunction.getTempVar(new BoolType());
+        appendedInst = new CompareInst(tempResult, CompareInst.Predicate.GE, leftInst.getVar(), rightInst.getVar());
+        break;
+      case GT:
+        appendedInst = new CompareInst(tempResult, CompareInst.Predicate.GT, leftInst.getVar(), rightInst.getVar());
+      case LT:
+        appendedInst = new CompareInst(tempResult, CompareInst.Predicate.LT, leftInst.getVar(), rightInst.getVar());
+      case LE:
+        appendedInst = new CompareInst(tempResult, CompareInst.Predicate.LE, leftInst.getVar(), rightInst.getVar());
+      case NE:
+        appendedInst = new CompareInst(tempResult, CompareInst.Predicate.NE, leftInst.getVar(), rightInst.getVar());
+      case ADD:
+        appendedInst = new BinaryOperator(BinaryOperator.Op.Add,tempResult, leftInst.getVar(), rightInst.getVar());
+      case SUB:
+        appendedInst = new BinaryOperator(BinaryOperator.Op.Sub,tempResult, leftInst.getVar(), rightInst.getVar());
+      case DIV:
+        appendedInst = new BinaryOperator(BinaryOperator.Op.Div,tempResult, leftInst.getVar(), rightInst.getVar());
+      case MULT:
+        appendedInst = new BinaryOperator(BinaryOperator.Op.Mul,tempResult, leftInst.getVar(), rightInst.getVar());
+      case LOGIC_OR:
+        //check if one var evaluates to true
+        //compare to true
+      case LOGIC_AND:
+      default:
+        appendedInst = new UnaryNotInst(tempResult, leftInst.getVar());
+    }
+    rightInst.getLastInstruction().setNext(0, appendedInst);
+
+    return leftInst;
   }
 
   private InstPair visit(Expression expression) {
