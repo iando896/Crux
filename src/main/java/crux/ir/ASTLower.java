@@ -7,10 +7,7 @@ import crux.ast.traversal.NodeVisitor;
 import crux.ast.types.*;
 import crux.ir.insts.*;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
@@ -36,6 +33,10 @@ class InstPair {
 
   public LocalVar getVar() {
     return var;
+  }
+
+  public void setVar(LocalVar var) {
+    this.var = var;
   }
 
   public Instruction getFirst() {
@@ -201,9 +202,8 @@ public final class ASTLower implements NodeVisitor<InstPair> {
       LoadInst loadingGlobal = new LoadInst(tempForGlobal, destAddress);
       addressAt.setNext(0, loadingGlobal);
       return new InstPair(addressAt, tempForGlobal);
-    } else {
-      return new InstPair(new NopInst(), localVar);
     }
+    return new InstPair(new NopInst(), localVar);
 
   }
 
@@ -219,46 +219,48 @@ public final class ASTLower implements NodeVisitor<InstPair> {
     //Where should the expression temp store its value
     InstPair lowerValue = assignment.getValue().accept(this);
     //Value will be stored in tempvar
-    //Find local var
 
-    Instruction returning = lowerValue.getFirst();
+//    Instruction returning = lowerValue.getFirst();
+//    LocalVar retVar = lowerValue.getVar();
 
+    //Look in maps
     if ((location instanceof VarAccess) && mCurrentLocalVarMap.containsKey(((VarAccess) location).getSymbol())) {
       VarAccess va = (VarAccess) location;
       //If assigning to var, need to find value it was assigned and assign that val
+      //retVar = ;
       CopyInst copyInst = new CopyInst(mCurrentLocalVarMap.get(va.getSymbol()), ((CopyInst)lowerValue.getFirst()).getSrcValue());
       lowerValue.getLastInstruction().setNext(0, copyInst);
+      lowerValue.setVar(mCurrentLocalVarMap.get(va.getSymbol()));
     } else if (location instanceof VarAccess) {
 //      Global
       VarAccess va = (VarAccess) location;
-      AddressVar destVar = mCurrentFunction.getTempAddressVar(va.getSymbol().getType());
-      AddressAt globalAddress = new AddressAt(destVar, va.getSymbol());
+      AddressVar destAddress = mCurrentFunction.getTempAddressVar(va.getSymbol().getType());
+      AddressAt globalAddress = new AddressAt(destAddress, va.getSymbol());
       lowerValue.getLastInstruction().setNext(0 , globalAddress);
 
-      StoreInst storeInst = new StoreInst(lowerValue.getVar(), destVar);
+      StoreInst storeInst = new StoreInst(lowerValue.getVar(), destAddress);
       globalAddress.setNext(0, storeInst);
-      //returning = globalAddress;
+
+      //lowerValue.setVar();
     } else {
       ArrayAccess arrayAccess = (ArrayAccess) location;
+
+      InstPair indexInst = arrayAccess.getIndex().accept(this);
+      lowerValue.getLastInstruction().setNext(0 , indexInst.getFirst());
+
+      AddressVar destAddress = mCurrentFunction.getTempAddressVar(arrayAccess.getBase().getType());
+      AddressAt globalAddress = new AddressAt(destAddress, arrayAccess.getBase(), indexInst.getVar());
+      indexInst.getLastInstruction().setNext(0, globalAddress);
+
+      StoreInst storeInst = new StoreInst(lowerValue.getVar(), destAddress);
+      globalAddress.setNext(0, storeInst);
+
+      //indexInst.setVar(retVar);
+      //return indexInst;
     }
 
-//    if ((location instanceof VarAccess) && mCurrentLocalVarMap.containsKey(va.getSymbol()) ) {
-//      //CopyInst copyInst = new CopyInst(, );
-//      lowerValue.getFirst().setNext(0, new CopyInst(mCurrentLocalVarMap.get(va.getSymbol()), lowerValue.getVar()));
-//
-//    } else if (location instanceof VarAccess){
-//      //Global
-//      AddressVar destVar = mCurrentFunction.getTempAddressVar(va.getSymbol().getType());
-//      AddressAt globalAddress = new AddressAt(destVar, va.getSymbol());
-//
-//      StoreInst storeInst = new StoreInst(lowerValue.getVar(), destVar);
-//    } else if (location instanceof ArrayAccess){
-//
-//
-//    }
 
-    //Look in maps
-    return new InstPair(returning, null);
+    return lowerValue;
   }
 
   /**
@@ -269,7 +271,31 @@ public final class ASTLower implements NodeVisitor<InstPair> {
     //Look for function in program set arguments
     //Swap temp vars?
     //set instruction to the function defined
-    return null;
+    //Regenerate instructions??
+    //grabs a function type
+    Iterator<Function> it = mCurrentProgram.getFunctions();
+    while(it.hasNext()) {
+      Function f = it.next();
+
+      if (f.getName() == call.getCallee().getName()) {
+        List<Expression> args = call.getArguments();
+        boolean first = true;
+        InstPair returning = null;
+        for (Expression e : args) {
+          //Link instructions
+          InstPair argInst = e.accept(this);
+          if (first) {
+            returning = argInst;
+          }
+          returning.getLastInstruction().setNext(0, argInst.getFirst());
+          first = false;
+        }
+        returning.getLastInstruction().setNext(0, f.getStart());
+        return new InstPair(returning.getFirst(), null);
+      }
+    }
+    //must generate instruction for built in
+    return new InstPair(new NopInst(), null);
   }
 
   /**
@@ -292,18 +318,20 @@ public final class ASTLower implements NodeVisitor<InstPair> {
    * It should compute the address into the array, do the load, and return the value in a LocalVar.
    */
   @Override
-  public InstPair visit(ArrayAccess access) {
+  public InstPair visit(ArrayAccess access) { //accessed from rhs
     //Get address somehow/Calculate address
     AddressVar tempAddressVar = mCurrentFunction.getTempAddressVar(access.getBase().getType());
     InstPair indexInst = access.getIndex().accept(this);
 
     AddressAt addressAt = new AddressAt(tempAddressVar, access.getBase(), indexInst.getVar());
+    indexInst.getLastInstruction().setNext(0, addressAt);
     //Load instruction
     LocalVar temp = mCurrentFunction.getTempVar(access.getBase().getType());
     LoadInst loadInst = new LoadInst(temp, addressAt.getDst());
     addressAt.setNext(0, loadInst);
 
-    return new InstPair(addressAt, temp);
+    indexInst.setVar(temp);
+    return indexInst;
   }
 
   /**
