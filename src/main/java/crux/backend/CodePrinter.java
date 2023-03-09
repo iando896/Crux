@@ -16,8 +16,12 @@ public class CodePrinter {
   }
 
   public void printLabel(String s) {
-    out.println(s);
+    out.println(s + ':');
   }
+
+//  public void printLabelFormat(String s, Objects ... sArgs) {
+//    out.printf(s, sArgs);
+//  }
 
   public void printCode(String s) {
     out.println("    " + s);
